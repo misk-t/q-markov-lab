@@ -1,0 +1,66 @@
+import matplotlib.pyplot as plt
+import numpy as np
+import streamlit as st
+
+st.set_page_config(page_title='Q-Markov Lab', layout='wide')
+st.title('Q-Markov Lab')
+st.caption('Quantum transition matrix estimation & Markov convergence (NumPy)')
+
+with st.sidebar:
+    n_states = st.slider('States (n_states)', 2, 6, 3)
+    n_samples = st.slider('Samples (n_samples)', 50, 2000, 400, step=50)
+    lr = st.select_slider('Learning rate', options=[0.01, 0.03, 0.05, 0.1], value=0.05)
+    epochs = st.slider('Epochs', 50, 500, 200, step=50)
+    run_btn = st.button('Գործարկել սիմուլյացիան', type='primary')
+
+def generate_true_matrix(n, seed=42):
+    rng = np.random.default_rng(seed)
+    return rng.dirichlet(np.ones(n) * 2.0, size=n)
+
+def softmax_rows(logits):
+    shifted = logits - np.max(logits, axis=-1, keepdims=True)
+    exp_vals = np.exp(shifted)
+    return exp_vals / np.sum(exp_vals, axis=-1, keepdims=True)
+
+def fit_markov_inverse(emp_p, lr, epochs):
+    n = emp_p.shape[0]
+    rng = np.random.default_rng(7)
+    logits = rng.normal(0.0, 0.2, size=(n, n))
+    for _ in range(epochs):
+        pred = softmax_rows(logits)
+        logits -= lr * ((pred - emp_p) / n)
+    return softmax_rows(logits)
+
+if 'results' not in st.session_state or run_btn:
+    true_p = generate_true_matrix(n_states)
+    rng = np.random.default_rng(123)
+    sample_sizes = np.unique(np.linspace(20, n_samples, 8, dtype=int))
+    errors = []
+    est_p = np.eye(n_states)
+    for m in sample_sizes:
+        states = rng.integers(0, n_states, size=m)
+        next_states = np.array([rng.choice(n_states, p=true_p[s]) for s in states])
+        counts = np.zeros((n_states, n_states), dtype=np.float64)
+        np.add.at(counts, (states, next_states), 1.0)
+        row_sums = counts.sum(axis=1, keepdims=True)
+        emp_p = np.divide(counts, row_sums, out=np.full_like(counts, 1.0 / n_states), where=row_sums > 0)
+        est_p = fit_markov_inverse(emp_p, lr=lr, epochs=epochs)
+        errors.append(float(np.linalg.norm(est_p - true_p, ord='fro')))
+    st.session_state.results = (true_p, est_p, sample_sizes, errors)
+
+true_p, est_p, sample_sizes, errors = st.session_state.results
+col1, col2 = st.columns(2)
+with col1:
+    st.subheader('True Transition Matrix')
+    st.dataframe(np.round(true_p, 3))
+with col2:
+    st.subheader('Estimated Matrix (row-stochastic)')
+    st.dataframe(np.round(est_p, 3))
+
+fig, ax = plt.subplots(figsize=(7, 3.5))
+ax.plot(sample_sizes, errors, marker='o')
+ax.set_xlabel('Sample size')
+ax.set_ylabel('Frobenius error')
+ax.set_title('Convergence vs Sample Size')
+ax.grid(True, alpha=0.3)
+st.pyplot(fig)
