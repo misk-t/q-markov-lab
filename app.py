@@ -23,15 +23,26 @@ def softmax_rows(logits):
     exp_vals = np.exp(shifted)
     return exp_vals / np.sum(exp_vals, axis=-1, keepdims=True)
 
-def fit_markov_inverse(emp_p, lr, epochs):
+def fit_markov_inverse(emp_p, lr, epochs, return_history=False):
     n = emp_p.shape[0]
     rng = np.random.default_rng(7)
     logits = rng.normal(0.0, 0.2, size=(n, n))
+    kl_history = []
     for _ in range(epochs):
+        _cur = softmax_rows(logits)
+        _eps = 1e-12
+        _p = np.clip(emp_p, _eps, 1.0)
+        _q = np.clip(_cur, _eps, 1.0)
+        kl_history.append(float(np.mean(np.sum(_p * np.log(_p / _q), axis=1))))
         pred = softmax_rows(logits)
         logits -= lr * ((pred - emp_p) / n)
-    return softmax_rows(logits)
+    est_p = softmax_rows(logits)
 
+    if return_history:
+
+        return est_p, kl_history
+
+    return est_p
 if 'results' not in st.session_state or run_btn:
     preset = st.sidebar.selectbox("Matrix Preset", ["Random", "Sparse", "Metastable", "Cyclic"])
     if preset == "Random":
