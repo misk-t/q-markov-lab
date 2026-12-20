@@ -45,3 +45,11 @@ def matrix_metrics(P: np.ndarray, P_hat: np.ndarray, eps: float = 1e-12) -> dict
         "pi_true": pi,
         "pi_hat": pi_hat,
     }
+
+def kl_divergence(P, P_hat, eps: float = 1e-12) -> float:
+    import numpy as np
+    P_arr = np.asarray(P, dtype=np.float64)
+    P_hat_arr = np.asarray(P_hat, dtype=np.float64)
+    P_safe = np.clip(P_arr, eps, 1.0)
+    P_hat_safe = np.clip(P_hat_arr, eps, 1.0)
+    return float(np.sum(P_safe * np.log(P_safe / P_hat_safe)))

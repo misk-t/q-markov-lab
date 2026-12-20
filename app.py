@@ -68,6 +68,21 @@ c4.metric("Max Row-Sum Err", f"{m['max_row_sum_err']:.2e}")
 st.caption(f"L1 Error: {m['l1_error']:.4f} | Min Entry: {m['min_entry']:.4f}")
 st.write("Stationary pi (true vs est):", np.round(np.vstack([m["pi_true"], m["pi_hat"]]), 4))
 
+st.subheader("KL Divergence Convergence")
+kl_history = st.session_state.get("kl_history")
+if kl_history:
+    fig_kl, ax_kl = plt.subplots(figsize=(7, 3.2))
+    ax_kl.plot(range(1, len(kl_history) + 1), kl_history, marker="o", markersize=3)
+    ax_kl.set_xlabel("Epoch")
+    ax_kl.set_ylabel("KL(P || P_hat)")
+    ax_kl.set_title("KL Divergence Decay")
+    ax_kl.grid(True, alpha=0.3)
+    st.pyplot(fig_kl)
+else:
+    current_kl = kl_divergence(true_p, est_p)
+    st.caption(f"Current KL(P || P_hat): {current_kl:.4f} (add per-epoch history in fit_markov_inverse for full curve)")
+
+
 
 fig, ax = plt.subplots(figsize=(7, 3.5))
 ax.plot(sample_sizes, errors, marker='o')
