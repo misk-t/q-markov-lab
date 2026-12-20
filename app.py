@@ -1,5 +1,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
+from metrics_utils import matrix_metrics
 import streamlit as st
 
 st.set_page_config(page_title='Q-Markov Lab', layout='wide')
@@ -56,6 +57,17 @@ with col1:
 with col2:
     st.subheader('Estimated Matrix (row-stochastic)')
     st.dataframe(np.round(est_p, 3))
+
+m = matrix_metrics(true_p, est_p)
+st.subheader("Metrics & Stationary Comparison")
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("KL Divergence", f"{m['kl_divergence']:.4f}")
+c2.metric("Frobenius Error", f"{m['frobenius_error']:.4f}")
+c3.metric("TV(pi, pi_hat)", f"{m['tv_stationary']:.4f}")
+c4.metric("Max Row-Sum Err", f"{m['max_row_sum_err']:.2e}")
+st.caption(f"L1 Error: {m['l1_error']:.4f} | Min Entry: {m['min_entry']:.4f}")
+st.write("Stationary pi (true vs est):", np.round(np.vstack([m["pi_true"], m["pi_hat"]]), 4))
+
 
 fig, ax = plt.subplots(figsize=(7, 3.5))
 ax.plot(sample_sizes, errors, marker='o')
