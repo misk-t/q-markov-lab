@@ -78,6 +78,30 @@ if kl_history:
     ax_kl.set_title("KL Divergence Decay")
     ax_kl.grid(True, alpha=0.3)
     st.pyplot(fig_kl)
+
+st.subheader("Residual Matrix Heatmap (P_hat - P)")
+diff = est_p - true_p
+max_abs = float(np.max(np.abs(diff)))
+bound = max_abs if max_abs > 1e-12 else 1e-6
+
+fig_err, ax_err = plt.subplots(figsize=(6.2, 4.2))
+im = ax_err.imshow(diff, cmap="coolwarm", vmin=-bound, vmax=bound, aspect="auto")
+cbar = fig_err.colorbar(im, ax=ax_err)
+cbar.set_label("P_hat - P")
+ax_err.set_xlabel("To state")
+ax_err.set_ylabel("From state")
+ax_err.set_title(f"Residual Matrix (max |diff| = {max_abs:.4f})")
+
+n_rows, n_cols = diff.shape
+ax_err.set_xticks(range(n_cols))
+ax_err.set_yticks(range(n_rows))
+if n_rows <= 8 and n_cols <= 8:
+    for i in range(n_rows):
+        for j in range(n_cols):
+            ax_err.text(j, i, f"{diff[i, j]:+.2f}", ha="center", va="center", color="black", fontsize=8)
+
+st.pyplot(fig_err)
+
 else:
     current_kl = kl_divergence(true_p, est_p)
     st.caption(f"Current KL(P || P_hat): {current_kl:.4f} (add per-epoch history in fit_markov_inverse for full curve)")
