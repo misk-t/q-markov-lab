@@ -79,6 +79,20 @@ if kl_history:
     ax_kl.grid(True, alpha=0.3)
     st.pyplot(fig_kl)
 
+else:
+    current_kl = kl_divergence(true_p, est_p)
+    st.caption(f"Current KL(P || P_hat): {current_kl:.4f} (add per-epoch history in fit_markov_inverse for full curve)")
+
+
+
+fig, ax = plt.subplots(figsize=(7, 3.5))
+ax.plot(sample_sizes, errors, marker='o')
+ax.set_xlabel('Sample size')
+ax.set_ylabel('Frobenius error')
+ax.set_title('Convergence vs Sample Size')
+ax.grid(True, alpha=0.3)
+st.pyplot(fig)
+
 st.subheader("Residual Matrix Heatmap (P_hat - P)")
 diff = est_p - true_p
 max_abs = float(np.max(np.abs(diff)))
@@ -102,16 +116,3 @@ if n_rows <= 8 and n_cols <= 8:
 
 st.pyplot(fig_err)
 
-else:
-    current_kl = kl_divergence(true_p, est_p)
-    st.caption(f"Current KL(P || P_hat): {current_kl:.4f} (add per-epoch history in fit_markov_inverse for full curve)")
-
-
-
-fig, ax = plt.subplots(figsize=(7, 3.5))
-ax.plot(sample_sizes, errors, marker='o')
-ax.set_xlabel('Sample size')
-ax.set_ylabel('Frobenius error')
-ax.set_title('Convergence vs Sample Size')
-ax.grid(True, alpha=0.3)
-st.pyplot(fig)
