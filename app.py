@@ -1,6 +1,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from metrics_utils import matrix_metrics
+from metrics_utils import matrix_metrics, kl_divergence
 import streamlit as st
 
 st.set_page_config(page_title='Q-Markov Lab', layout='wide')
