@@ -1,6 +1,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from metrics_utils import matrix_metrics, kl_divergence
+from metrics_utils import matrix_metrics, kl_divergence, generate_preset_matrix
 import streamlit as st
 
 st.set_page_config(page_title='Q-Markov Lab', layout='wide')
@@ -33,7 +33,11 @@ def fit_markov_inverse(emp_p, lr, epochs):
     return softmax_rows(logits)
 
 if 'results' not in st.session_state or run_btn:
-    true_p = generate_true_matrix(n_states)
+    preset = st.sidebar.selectbox("Matrix Preset", ["Random", "Sparse", "Metastable", "Cyclic"])
+    if preset == "Random":
+        true_p = generate_true_matrix(n_states)
+    else:
+        true_p = generate_preset_matrix(preset, n_states)
     rng = np.random.default_rng(123)
     sample_sizes = np.unique(np.linspace(20, n_samples, 8, dtype=int))
     errors = []
@@ -45,7 +49,33 @@ if 'results' not in st.session_state or run_btn:
         np.add.at(counts, (states, next_states), 1.0)
         row_sums = counts.sum(axis=1, keepdims=True)
         emp_p = np.divide(counts, row_sums, out=np.full_like(counts, 1.0 / n_states), where=row_sums > 0)
-        est_p = fit_markov_inverse(emp_p, lr=lr, epochs=epochs)
+        kl_history = []
+
+        try:
+
+            _fit_out = fit_markov_inverse(emp_p, lr=lr, epochs=epochs, return_history=True)
+
+            if isinstance(_fit_out, tuple) and len(_fit_out) == 2:
+
+                est_p, _hist = _fit_out
+
+                if isinstance(_hist, (list, tuple)) and len(_hist) > 0:
+
+                    kl_history = [float(x) for x in _hist]
+
+            else:
+
+                est_p = _fit_out
+
+        except TypeError:
+
+            est_p = fit_markov_inverse(emp_p, lr=lr, epochs=epochs)
+
+        if not kl_history:
+
+            kl_history = [float(kl_divergence(true_p, est_p))]
+
+        st.session_state["kl_history"] = kl_history
         errors.append(float(np.linalg.norm(est_p - true_p, ord='fro')))
     st.session_state.results = (true_p, est_p, sample_sizes, errors)
 
@@ -112,7 +142,9 @@ ax_err.set_yticks(range(n_rows))
 if n_rows <= 8 and n_cols <= 8:
     for i in range(n_rows):
         for j in range(n_cols):
-            ax_err.text(j, i, f"{diff[i, j]:+.2f}", ha="center", va="center", color="black", fontsize=8)
+            val = float(diff[i, j])
+            txt_color = "white" if abs(val) > 0.65 * bound else "black"
+            ax_err.text(j, i, f"{val:+.2f}", ha="center", va="center", color=txt_color, fontsize=8)
 
 st.pyplot(fig_err)
 

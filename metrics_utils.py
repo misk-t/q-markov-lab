@@ -53,3 +53,59 @@ def kl_divergence(P, P_hat, eps: float = 1e-12) -> float:
     P_safe = np.clip(P_arr, eps, 1.0)
     P_hat_safe = np.clip(P_hat_arr, eps, 1.0)
     return float(np.sum(P_safe * np.log(P_safe / P_hat_safe)))
+
+def generate_preset_matrix(preset: str, n_states: int, seed: int = 42):
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    n = max(2, int(n_states))
+    preset_key = (preset or "Random").strip().lower()
+
+    if preset_key == "sparse":
+        P = np.zeros((n, n), dtype=float)
+        for i in range(n):
+            k = min(2, n)
+            idx = rng.choice(n, size=k, replace=False)
+            weights = rng.dirichlet(np.ones(k))
+            P[i, idx] = weights
+        return P
+
+    if preset_key == "metastable":
+        P = np.full((n, n), 0.03 / max(1, n - 1), dtype=float)
+        mid = n // 2
+        for i in range(n):
+            cluster = range(0, mid) if i < mid else range(mid, n)
+            cluster_list = list(cluster)
+            if not cluster_list:
+                cluster_list = [i]
+            stay = 0.85 if i in cluster_list else 0.10
+            P[i, i] = stay
+            rem = max(0.0, 1.0 - stay)
+            others = [j for j in cluster_list if j != i]
+            if others:
+                for j in others:
+                    P[i, j] += rem * 0.8 / len(others)
+                outside = [j for j in range(n) if j not in cluster_list]
+                if outside:
+                    for j in outside:
+                        P[i, j] += rem * 0.2 / len(outside)
+                else:
+                    P[i, i] += rem * 0.2
+            else:
+                P[i, i] += rem
+        P = np.clip(P, 0.0, None)
+        P /= P.sum(axis=1, keepdims=True)
+        return P
+
+    if preset_key == "cyclic":
+        P = np.full((n, n), 0.05 / max(1, n - 1), dtype=float)
+        for i in range(n):
+            nxt = (i + 1) % n
+            P[i, nxt] += 0.75
+            P[i, i] += 0.20
+        P = np.clip(P, 0.0, None)
+        P /= P.sum(axis=1, keepdims=True)
+        return P
+
+    # Default / Random
+    raw = rng.dirichlet(np.ones(n), size=n)
+    return raw
